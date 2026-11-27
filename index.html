@@ -43,4 +43,143 @@ const originalRender=render;render=function(){state.items.forEach(sync);original
 render();
 })();
 /* === Fin extension === */
+/* === Nouvelle interface d'ajout et de modification === */
+(() => {
+  const form = document.getElementById('editForm');
+  if (!form || form.dataset.redesign) return;
+  form.dataset.redesign = '1';
+  const el = id => document.getElementById(id);
+  const make = (tag, cls) => { const n=document.createElement(tag); n.className=cls; return n; };
+  const label = id => form.querySelector('label[for="'+id+'"]');
+  const row = id => el(id).closest('.formrow');
+  const seasonPanel = el('seasonArea')?.parentElement;
+  const coverPicker = form.querySelector('.cover-picker');
+  const actions = el('editSave').parentElement;
+  const top = make('div','ae-top');
+  const close = make('button','ae-close'); close.type='button'; close.textContent='×'; close.setAttribute('aria-label','Fermer'); close.onclick=()=>editor.close();
+  const heading=make('div','ae-heading');
+  const eyebrow=make('small','ae-eyebrow'); eyebrow.textContent='MA BIBLIOTHÈQUE';
+  heading.append(eyebrow,el('editTitle')); top.append(heading,close);
+  const scroll=make('div','ae-scroll');
+  function section(title, hint, ...nodes){
+    const s=make('section','ae-section'); const h=make('h3','ae-section-title');h.textContent=title; s.append(h);
+    if(hint){const p=make('p','ae-hint');p.textContent=hint;s.append(p);}
+    s.append(...nodes.filter(Boolean));scroll.append(s);return s;
+  }
+  const identity=section('01 · Informations', 'Identifie ton œuvre.', label('name'),el('name'),row('kind'));
+  section('02 · Progression','Les compteurs sont synchronisés avec les saisons si tu en ajoutes.',row('done'),seasonPanel);
+  section('03 · Couverture','Personnalise ton affiche.',coverPicker,el('coverFile'),label('coverurl'),el('coverurl'));
+  section('04 · Note et prochaine sortie','Facultatif.',row('rating'));
+  section('05 · Notes personnelles','Tes impressions, tes rappels ou tes commentaires.',label('notes'),el('notes'));
+  const danger=section('Gestion de l’œuvre','',el('deleteBtn'));danger.classList.add('ae-danger');
+  const cancel=actions.querySelector('button[type="button"]');
+  if(cancel) cancel.textContent='Annuler';
+  actions.classList.add('ae-actions');
+  form.append(top,scroll,actions);
+  const style=document.createElement('style');
+  style.textContent=`
+  #editor {padding:0;border-radius:24px;width:min(96vw,620px);max-width:100%;max-height:94dvh;overflow:hidden;background:#151522;box-shadow:0 24px 80px #0009;}
+  #editor[open] #editForm {display:flex;flex-direction:column;max-height:94dvh;min-width:0;}
+  #editor .ae-top {flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 20px 16px;background:linear-gradient(130deg,#33244b,#1c1b2d 75%);border-bottom:1px solid #403450;}
+  #editor .ae-top h2 {font-size:23px;letter-spacing:-.6px;margin:5px 0 0;line-height:1.15;}
+  #editor .ae-eyebrow {color:#c69afa;font-size:10px;font-weight:700;letter-spacing:2px;}
+  #editor .ae-close {width:42px;height:42px;flex:none;font-size:26px;padding:0;line-height:1;background:#ffffff0b;border:1px solid #ffffff20;border-radius:14px;}
+  #editor .ae-scroll {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:15px 16px 24px;-webkit-overflow-scrolling:touch;}
+  #editor .ae-section {background:#1e1e30;border:1px solid #363149;border-radius:18px;padding:17px;margin-bottom:13px;min-width:0;}
+  #editor .ae-section-title {color:#e4caff;font-size:16px;margin:0 0 5px;letter-spacing:.1px;}
+  #editor .ae-hint {color:#aaa5bd;font-size:12px;line-height:1.5;margin:0 0 12px;}
+  #editor label {font-size:12px;color:#c7bfd6;font-weight:600;margin:12px 0 7px;}
+  #editor input:not([type=checkbox]):not([type=file]),#editor select,#editor textarea {min-width:0;min-height:48px;padding:12px;border:1px solid #49415e;border-radius:12px;background:#131321;color:#f7f3ff;font-size:16px;}
+  #editor input:focus,#editor select:focus,#editor textarea:focus {outline:2px solid #a675dc;outline-offset:1px;}
+  #editor .formrow {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;}
+  #editor button {min-height:44px;touch-action:manipulation;}
+  #editor .cover-picker {display:flex;align-items:center;gap:14px;margin:12px 0;}
+  #editor .cover-picker img {width:94px;height:140px;object-fit:cover;border-radius:12px;flex:none;border:1px solid #49415e;}
+  #editor .cover-picker > div {min-width:0;flex:1;}
+  #editor .cover-picker button {width:100%;white-space:normal;font-size:13px;margin-bottom:7px;}
+  #editor .cover-picker small {display:block;line-height:1.4;color:#aaa5bd;}
+  #editor #seasonArea h3 {font-size:15px;color:#dfc1ff;margin:12px 0 5px;}
+  #editor #seasonArea small {color:#aaa5bd;line-height:1.4;}
+  #editor #seasonRows > div {background:#171625;padding:14px!important;border-radius:14px!important;}
+  #editor #seasonRows .toolbar {display:flex;flex-wrap:wrap;margin-bottom:0;}
+  #editor #seasonRows .toolbar button {flex:1;}
+  #editor #addSeason {width:100%;border:1px dashed #9664cd;background:#9a61db16;color:#e2bfff;margin-top:10px;}
+  #editor #workEnded {width:20px!important;height:20px;accent-color:#ae77eb;flex:none;}
+  #editor .ae-actions {flex:none;display:flex;gap:10px;margin:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:#1c1a2c;border-top:1px solid #403450;}
+  #editor .ae-actions button {min-height:50px;border-radius:14px;font-size:15px;}
+  #editor #editSave {flex:2;background:linear-gradient(110deg,#7845c3,#a65ed9);color:white;font-weight:700;}
+  #editor .ae-actions button[type=button] {flex:1;}
+  #editor .ae-danger:has(#deleteBtn.hidden) {display:none;}
+  #editor .ae-danger {border-color:#633849;}
+  #editor #deleteBtn {width:100%;background:#ff587a10;border:1px solid #754254;color:#ffa2b6;}
+  @media(max-width:650px){#editor {position:fixed;inset:0;margin:0;width:100%;height:100dvh;max-height:100dvh;max-width:100%;border:0;border-radius:0;}#editor[open] #editForm {height:100%;max-height:100%;}#editor .ae-top {padding-top:calc(16px + env(safe-area-inset-top,0px));} }
+  `;
+  document.head.append(style);
+  const previousOpen=openEdit;
+  openEdit=function(id){previousOpen(id);scroll.scrollTop=0;};
+})();
+/* === Fin nouvelle interface === */
+  /* === Extension : tri de la bibliothèque === */
+(() => {
+  const sortKey = KEY + '-sort';
+  const options = [
+    ['recent','Ordre d’ajout : récent en premier'],
+    ['az','Titre : A → Z'], ['za','Titre : Z → A'],
+    ['progressDown','Progression : 100 % → 0 %'],
+    ['progressUp','Progression : 0 % → 100 %'],
+    ['status','Statut : en cours en premier'],
+    ['rating','Note : meilleure en premier'],
+    ['favorites','Favoris en premier'],
+    ['release','Prochaine sortie : la plus proche']
+  ];
+  let sort = 'recent';
+  try { sort = localStorage.getItem(sortKey) || sort; } catch {}
+  if (!options.some(o => o[0] === sort)) sort = 'recent';
+  const alpha = (a,b) => a.name.localeCompare(b.name,'fr',{sensitivity:'base',numeric:true});
+  const ranks = ['En cours','À jour','À découvrir','En pause','Terminé','Abandonné'];
+  const rank = x => { const n = ranks.indexOf(x.status); return n < 0 ? ranks.length : n; };
+  const progress = (a,b,dir) => {
+    if (!a.total || !b.total) return Number(Boolean(b.total))-Number(Boolean(a.total));
+    return dir*(a.done/a.total-b.done/b.total);
+  };
+  function sorted(items) {
+    const a = [...items];
+    if (sort === 'recent') return a;
+    return a.sort((x,y) => {
+      let d = 0;
+      switch(sort) {
+        case 'az': return alpha(x,y);
+        case 'za': return alpha(y,x);
+        case 'progressDown': d=progress(x,y,-1); break;
+        case 'progressUp': d=progress(x,y,1); break;
+        case 'status': d=rank(x)-rank(y); break;
+        case 'rating': d=(Number(y.rating)||0)-(Number(x.rating)||0); break;
+        case 'favorites': d=Number(Boolean(y.fav))-Number(Boolean(x.fav)); break;
+        case 'release': d=(x.date||'9999-12-31').localeCompare(y.date||'9999-12-31'); break;
+      }
+      return d || alpha(x,y);
+    });
+  }
+  const previousCards = cards;
+  cards = function(items,home=false) {
+    return previousCards((page==='Bibliothèque'||(page==='Accueil'&&!home))?sorted(items):items,home);
+  };
+  const previousFilters = filters;
+  filters = function() {
+    const html = previousFilters();
+    if (!['Accueil','Bibliothèque'].includes(page)) return html;
+    return html + `<div class="am-sortbar"><label for="amSort">⇅ Trier les œuvres</label><select id="amSort">${options.map(([v,label])=>`<option value="${v}" ${sort===v?'selected':''}>${label}</option>`).join('')}</select></div>`;
+  };
+  document.addEventListener('change', e => {
+    if(e.target.id!=='amSort') return;
+    sort=e.target.value;
+    try {localStorage.setItem(sortKey,sort);} catch {}
+    render();
+  });
+  const style=document.createElement('style');
+  style.textContent=`.am-sortbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 16px;padding:12px;border:1px solid #403450;border-radius:14px;background:#201b30}.am-sortbar label{color:#d8b5ff;font-size:13px;font-weight:600;margin:0;white-space:nowrap}.am-sortbar select{flex:1;min-width:0;width:auto;max-width:100%;min-height:44px;font-size:16px;background:#171625;color:#f1eafa;border:1px solid #59436e;border-radius:10px;padding:8px;touch-action:manipulation}@media(max-width:360px){.am-sortbar select{flex-basis:100%}}`;
+  document.head.append(style);
+  render();
+})();
+/* === Fin extension tri === */
 </script></body></html>
